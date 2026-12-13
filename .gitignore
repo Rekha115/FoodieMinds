@@ -1,0 +1,14 @@
+node_modules/
+dist/
+server/dist/
+client/dist/
+data/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.tsbuildinfo
+.env
+.DS_Store
+scripts/extract-media.mjs
+scripts/qa-browser.mjs
+scripts/verify-dev-demo.mjs

@@ -1,0 +1,22 @@
+{
+  "name": "foodieminds",
+  "version": "1.0.0",
+  "private": true,
+  "description": "FoodieMinds – Campus Food Discovery & Pickup Prototype (Swiggy Food for Thought 2.0)",
+  "workspaces": [
+    "server",
+    "client"
+  ],
+  "scripts": {
+    "dev:server": "npm --workspace=server run dev",
+    "dev:client": "npm --workspace=client run dev",
+    "dev": "node scripts/dev.mjs",
+    "build": "npm --workspace=server run build && npm --workspace=client run build",
+    "start": "npm --workspace=server run start",
+    "typecheck": "npm --workspace=server run typecheck && npm --workspace=client run typecheck",
+    "test:api": "node scripts/test-api.mjs"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.66.0"
+  }
+}
