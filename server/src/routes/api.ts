@@ -318,13 +318,21 @@ apiRouter.get('/pickup/config', (_req: Request, res: Response) => {
 });
 
 apiRouter.put('/pickup/config', (req: Request, res: Response) => {
-  const updated = pickupService.updateConfig({
-    campusName: typeof req.body?.campusName === 'string' ? req.body.campusName : undefined,
-    pickupPoints: Array.isArray(req.body?.pickupPoints) ? req.body.pickupPoints : undefined,
-    activeDefaultPoint:
-      typeof req.body?.activeDefaultPoint === 'string' ? req.body.activeDefaultPoint : undefined
-  });
-  res.json(updated);
+  try {
+    const updated = pickupService.updateConfig({
+      collegeName: typeof req.body?.collegeName === 'string' ? req.body.collegeName : '',
+      campusName: typeof req.body?.campusName === 'string' ? req.body.campusName : '',
+      pickupLocation:
+        typeof req.body?.pickupLocation === 'string' ? req.body.pickupLocation : '',
+      landmark: typeof req.body?.landmark === 'string' ? req.body.landmark : '',
+      pickupPoints: Array.isArray(req.body?.pickupPoints) ? req.body.pickupPoints : undefined,
+      activeDefaultPoint:
+        typeof req.body?.activeDefaultPoint === 'string' ? req.body.activeDefaultPoint : undefined
+    });
+    res.json(updated);
+  } catch (err) {
+    res.status(400).json({ error: err instanceof Error ? err.message : 'Invalid pickup location' });
+  }
 });
 
 // ========================

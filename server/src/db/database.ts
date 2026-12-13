@@ -73,7 +73,11 @@ function initializeSchema(db: DatabaseSync): void {
 
     CREATE TABLE IF NOT EXISTS pickup_config (
       id INTEGER PRIMARY KEY CHECK (id = 1),
-      campus_name TEXT NOT NULL,
+      is_configured INTEGER NOT NULL DEFAULT 0,
+      college_name TEXT NOT NULL DEFAULT '',
+      campus_name TEXT NOT NULL DEFAULT '',
+      pickup_location TEXT NOT NULL DEFAULT '',
+      landmark TEXT NOT NULL DEFAULT '',
       pickup_points_json TEXT NOT NULL,
       active_default_point TEXT NOT NULL
     );
@@ -89,8 +93,10 @@ function initializeSchema(db: DatabaseSync): void {
       subtotal INTEGER NOT NULL,
       packaging_fee INTEGER NOT NULL,
       total_amount INTEGER NOT NULL,
+      college_name TEXT NOT NULL DEFAULT '',
       campus_name TEXT NOT NULL,
       pickup_point TEXT NOT NULL,
+      landmark TEXT NOT NULL DEFAULT '',
       estimated_prep_minutes INTEGER NOT NULL,
       stage INTEGER NOT NULL DEFAULT 0,
       created_at TEXT NOT NULL,
@@ -171,14 +177,27 @@ function seedDemoData(db: DatabaseSync): void {
     }
   }
 
+  ensureColumn(db, 'pickup_config', 'is_configured', 'INTEGER NOT NULL DEFAULT 0');
+  ensureColumn(db, 'pickup_config', 'college_name', "TEXT NOT NULL DEFAULT ''");
+  ensureColumn(db, 'pickup_config', 'pickup_location', "TEXT NOT NULL DEFAULT ''");
+  ensureColumn(db, 'pickup_config', 'landmark', "TEXT NOT NULL DEFAULT ''");
+  ensureColumn(db, 'demo_orders', 'college_name', "TEXT NOT NULL DEFAULT ''");
+  ensureColumn(db, 'demo_orders', 'landmark', "TEXT NOT NULL DEFAULT ''");
+
   const pickupRow = db.prepare('SELECT COUNT(*) as count FROM pickup_config').get() as { count: number };
   if (pickupRow.count === 0) {
-    const defaultPoints =
-      env.pilotPickupPoints.length > 0
-        ? env.pilotPickupPoints
-        : ['College Main Gate', 'Designated Campus Pickup Point'];
     db.prepare(
-      'INSERT INTO pickup_config (id, campus_name, pickup_points_json, active_default_point) VALUES (1, ?, ?, ?)'
-    ).run(env.pilotCampusName, JSON.stringify(defaultPoints), defaultPoints[0]);
+      `INSERT INTO pickup_config (
+        id, is_configured, college_name, campus_name, pickup_location, landmark,
+        pickup_points_json, active_default_point
+      ) VALUES (1, 0, '', '', '', '', '[]', '')`
+    ).run();
+  }
+}
+
+function ensureColumn(db: DatabaseSync, table: string, column: string, definition: string): void {
+  const cols = db.prepare(`PRAGMA table_info(${table})`).all() as Array<{ name: string }>;
+  if (!cols.some((c) => c.name === column)) {
+    db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
   }
 }

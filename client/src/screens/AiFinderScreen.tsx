@@ -1,15 +1,17 @@
 import { useState } from 'react';
 import { IconAi, IconClock } from '../components/Icons';
 import { PhotoSlot } from '../components/PhotoSlot';
+import { useAddFeedback } from '../hooks/useAddFeedback';
 import { api } from '../services/apiClient';
 import type { McpStatusResponse, MenuItemRecord, RecommendationResponse } from '../types/api';
 
 interface AiFinderScreenProps {
-  onAddToCart: (item: MenuItemRecord) => void;
+  onAddToCart: (item: MenuItemRecord) => Promise<void> | void;
   mcpStatus: McpStatusResponse | null;
 }
 
 export function AiFinderScreen({ onAddToCart, mcpStatus }: AiFinderScreenProps) {
+  const { isAdding, isAdded, triggerAdd } = useAddFeedback();
   const [budget, setBudget] = useState(100);
   const [maxPrepTime, setMaxPrepTime] = useState(20);
   const [dietary, setDietary] = useState<'Vegetarian' | 'Non-Vegetarian' | 'Any'>('Vegetarian');
@@ -152,12 +154,18 @@ export function AiFinderScreen({ onAddToCart, mcpStatus }: AiFinderScreenProps) 
                       <span className="m">{item.vendorName}</span>
                       <button
                         type="button"
-                        className="b"
+                        className={`b ${isAdded(item.id) ? 'added' : ''}`.trim()}
                         style={{ padding: '9px 16px' }}
-                        onClick={() => onAddToCart(item)}
-                        disabled={item.source === 'swiggy_mcp'}
+                        onClick={() => void triggerAdd(item, onAddToCart)}
+                        disabled={item.source === 'swiggy_mcp' || isAdding(item.id)}
                       >
-                        {item.source === 'swiggy_mcp' ? 'Live Item' : 'Add to Cart'}
+                        {item.source === 'swiggy_mcp'
+                          ? 'Live Item'
+                          : isAdding(item.id)
+                            ? 'Adding...'
+                            : isAdded(item.id)
+                              ? 'Added ✓'
+                              : 'Add to Cart'}
                       </button>
                     </div>
                   </div>

@@ -1,15 +1,10 @@
-import { useState } from 'react';
-import { CampusMapSvg, DemoQrSvg, IconClock } from '../components/Icons';
+import { CampusMapSvg, DemoQrSvg, IconClock, IconPin } from '../components/Icons';
 import type { DemoOrder, PickupConfig, ScreenRoute } from '../types/api';
 
 interface CampusPickupScreenProps {
   order: DemoOrder | null;
   pickupConfig: PickupConfig | null;
-  onSavePickupConfig: (input: {
-    campusName: string;
-    pickupPoints: string[];
-    activeDefaultPoint: string;
-  }) => Promise<void>;
+  onOpenLocationModal: () => void;
   onVendorSimulate: (
     orderId: string,
     action: 'reset' | 'accept_and_prepare' | 'mark_ready' | 'mark_completed'
@@ -17,54 +12,69 @@ interface CampusPickupScreenProps {
   onNavigate: (route: ScreenRoute) => void;
 }
 
+function formatCollegeLocation(
+  collegeName?: string,
+  campusName?: string,
+  pickupPoint?: string
+): string {
+  const parts = [collegeName, campusName, pickupPoint]
+    .map((s) => (s || '').trim())
+    .filter(Boolean);
+  return parts.join(' · ');
+}
+
 export function CampusPickupScreen({
   order,
   pickupConfig,
-  onSavePickupConfig,
+  onOpenLocationModal,
   onVendorSimulate,
   onNavigate
 }: CampusPickupScreenProps) {
-  const [editing, setEditing] = useState(false);
-  const [campusInput, setCampusInput] = useState(pickupConfig?.campusName || 'Main Campus');
-  const [pointsText, setPointsText] = useState(
-    (pickupConfig?.pickupPoints || ['College Main Gate', 'Designated Campus Pickup Point']).join(', ')
-  );
-  const [saving, setSaving] = useState(false);
+  const isConfigured = Boolean(pickupConfig?.isConfigured);
 
-  const handleSaveConfig = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setSaving(true);
-    try {
-      const points = pointsText
-        .split(',')
-        .map((p) => p.trim())
-        .filter(Boolean);
-      await onSavePickupConfig({
-        campusName: campusInput,
-        pickupPoints: points.length ? points : ['College Main Gate'],
-        activeDefaultPoint: points[0] || 'College Main Gate'
-      });
-      setEditing(false);
-    } finally {
-      setSaving(false);
-    }
-  };
+  // Use the latest saved config whenever available so location edits immediately reflect across screens
+  const displayCollege = (pickupConfig?.isConfigured ? pickupConfig.collegeName : order?.collegeName) || '';
+  const displayCampus = (pickupConfig?.isConfigured ? pickupConfig.campusName : order?.campusName) || '';
+  const displayPickup = (order?.pickupPoint || pickupConfig?.pickupLocation || '').trim();
+  const displayLandmark = (pickupConfig?.isConfigured ? pickupConfig.landmark : order?.landmark) || '';
+
+  const locationHeading =
+    formatCollegeLocation(displayCollege, displayCampus, displayPickup) ||
+    'Location not configured yet';
 
   return (
     <div className="ctr">
       <div className="row" style={{ justifyContent: 'center', marginBottom: 14 }}>
         <span className="tag">Proposed FoodieMinds Feature · Pilot Simulation</span>
-        <span className="tag neutral">
-          Pilot Campus: {pickupConfig?.campusName || 'Main Campus'}
-        </span>
+        {isConfigured && (
+          <span className="tag neutral">
+            {displayCollege}
+            {displayCampus ? ` · ${displayCampus}` : ''}
+          </span>
+        )}
       </div>
 
-      {order ? (
+      {!isConfigured && !order ? (
+        <div className="card cb" style={{ textAlign: 'left', marginTop: 12 }}>
+          <h1 style={{ fontSize: 28 }}>Set Your Campus Pickup Location</h1>
+          <p className="sub" style={{ marginTop: 8 }}>
+            Add your college name, optional campus name, and preferred pickup gate or point before proceeding with campus pickup.
+          </p>
+          <div className="row" style={{ marginTop: 12 }}>
+            <button type="button" className="b" onClick={onOpenLocationModal}>
+              <IconPin /> Add Your College Location
+            </button>
+            <button type="button" className="b2" onClick={() => onNavigate('explore')}>
+              Browse Demo Vendors
+            </button>
+          </div>
+        </div>
+      ) : order ? (
         <>
           <div className="ok">✓</div>
           <h1 style={{ fontSize: 32 }}>Your Order Is Confirmed!</h1>
           <p className="sub">
-            Your food will be ready for collection at your selected campus pickup point ({order.statusLabel}).
+            Your food will be ready for collection at <b>{displayPickup || 'your saved pickup point'}</b> ({order.statusLabel}).
           </p>
 
           <div className="card cb" style={{ textAlign: 'left' }}>
@@ -86,12 +96,17 @@ export function CampusPickupScreen({
             <div className="pk">
               <CampusMapSvg />
               <div>
-                <b>
-                  {order.campusName} · {order.pickupPoint}
-                </b>
-                <div className="m">
+                <b>{locationHeading}</b>
+                {displayLandmark && (
+                  <div className="m" style={{ marginTop: 2 }}>
+                    Landmark: {displayLandmark}
+                  </div>
+                )}
+                <div className="m" style={{ marginTop: 4 }}>
                   Collection instruction: Show token <b>{order.pickupToken}</b> to the vendor runner at{' '}
-                  {order.pickupPoint}. Proposed FoodieMinds workflow — no real campus partner is claimed.
+                  <b>{displayPickup}</b>
+                  {displayLandmark ? ` (${displayLandmark})` : ''}
+                  {displayCollege ? ` — ${displayCollege}` : ''}. Proposed FoodieMinds workflow — not partnered with Swiggy.
                 </div>
               </div>
             </div>
@@ -145,8 +160,8 @@ export function CampusPickupScreen({
             <button type="button" className="b" onClick={() => onNavigate('track')}>
               Track My Order
             </button>
-            <button type="button" className="b2" onClick={() => setEditing((v) => !v)}>
-              {editing ? 'Hide Pilot Config' : 'Configure Pilot Locations'}
+            <button type="button" className="b2" onClick={onOpenLocationModal}>
+              Edit Campus Location
             </button>
             <button type="button" className="chip" onClick={() => onNavigate('home')}>
               Back to Home
@@ -157,15 +172,20 @@ export function CampusPickupScreen({
         <div className="card cb" style={{ textAlign: 'left', marginTop: 12 }}>
           <h1 style={{ fontSize: 28 }}>Campus Pickup Network (Proposed)</h1>
           <p className="sub" style={{ marginTop: 8 }}>
-            Instead of doorstep delivery blocked at college gates, students collect pre-ordered meals from designated campus pickup points using a unique order token.
+            Students collect pre-ordered meals from their saved campus pickup point using a unique order token.
           </p>
           <div className="pk">
             <CampusMapSvg />
             <div>
-              <b>Active Pilot College: {pickupConfig?.campusName || 'Main Campus'}</b>
+              <b>{displayCollege}</b>
+              {displayCampus && <div className="m">Campus: {displayCampus}</div>}
               <div className="m">
-                Configured pickup points:{' '}
-                {(pickupConfig?.pickupPoints || ['College Main Gate', 'Designated Campus Pickup Point']).join(' · ')}
+                Designated Pickup Point: <b>{displayPickup}</b>
+              </div>
+              {displayLandmark && <div className="m">Landmark: {displayLandmark}</div>}
+              <div className="m" style={{ marginTop: 4 }}>
+                Collection instruction: Meet the vendor runner at {displayPickup}
+                {displayLandmark ? ` (${displayLandmark})` : ''} with your confirmed order token.
               </div>
             </div>
           </div>
@@ -173,47 +193,16 @@ export function CampusPickupScreen({
             <button type="button" className="b" onClick={() => onNavigate('explore')}>
               Order from Demo Vendors
             </button>
-            <button type="button" className="b2" onClick={() => setEditing((v) => !v)}>
-              {editing ? 'Close Configurator' : 'Customize Pilot Campus'}
+            <button type="button" className="b2" onClick={onOpenLocationModal}>
+              Edit Saved Location
             </button>
           </div>
         </div>
       )}
 
-      {editing && (
-        <form
-          className="card cb"
-          style={{ textAlign: 'left', marginTop: 18 }}
-          onSubmit={handleSaveConfig}
-        >
-          <h3 style={{ fontSize: 17, marginBottom: 8 }}>Configure Pilot College Pickup Settings</h3>
-          <div className="fld" style={{ marginTop: 8 }}>
-            <label>
-              Pilot College / Campus Name
-              <input
-                value={campusInput}
-                onChange={(e) => setCampusInput(e.target.value)}
-                required
-              />
-            </label>
-            <label>
-              Pickup Points (comma-separated)
-              <input
-                value={pointsText}
-                onChange={(e) => setPointsText(e.target.value)}
-                required
-              />
-            </label>
-          </div>
-          <button type="submit" className="b" disabled={saving}>
-            {saving ? 'Saving...' : 'Save Pilot Configuration'}
-          </button>
-        </form>
-      )}
-
       <p className="note">
         {pickupConfig?.disclaimer ||
-          'Proposed FoodieMinds campus pilot workflow — not an onboarded Swiggy delivery/pickup partner.'}
+          'Proposed FoodieMinds campus pilot workflow — not partnered with Swiggy or officially onboarded.'}
       </p>
     </div>
   );

@@ -97,19 +97,52 @@ try {
   assert.equal(cartAfterAdd.body.packagingFee, 5);
   assert.equal(cartAfterAdd.body.grandTotal, 180);
 
+  console.log('6. Testing Pilot Campus Pickup config, validation, Simulated Checkout & Tracking...');
+  const initialPickup = await api('/api/pickup/config');
+  assert.equal(initialPickup.body.isConfigured, false);
+
+  const invalidPickup = await api('/api/pickup/config', {
+    method: 'PUT',
+    body: JSON.stringify({ collegeName: '', pickupLocation: 'Gate No. 2' })
+  });
+  assert.equal(invalidPickup.status, 400);
+
+  const unconfiguredCheckout = await api('/api/checkout/simulate', { method: 'POST', body: '{}' });
+  assert.equal(unconfiguredCheckout.status, 400);
+
+  const savedPickup = await api('/api/pickup/config', {
+    method: 'PUT',
+    body: JSON.stringify({
+      collegeName: 'ABC College of Engineering',
+      campusName: 'North Campus',
+      pickupLocation: 'Gate No. 2',
+      landmark: 'Near Central Library'
+    })
+  });
+  assert.equal(savedPickup.status, 200);
+  assert.equal(savedPickup.body.isConfigured, true);
+  assert.equal(savedPickup.body.collegeName, 'ABC College of Engineering');
+  assert.equal(savedPickup.body.campusName, 'North Campus');
+  assert.equal(savedPickup.body.pickupLocation, 'Gate No. 2');
+  assert.equal(savedPickup.body.landmark, 'Near Central Library');
+
   const cartPickup = await api('/api/cart/pickup', {
     method: 'PATCH',
-    body: JSON.stringify({ pickupPoint: 'College Main Gate' })
+    body: JSON.stringify({ pickupPoint: 'Gate No. 2' })
   });
-  assert.equal(cartPickup.body.pickupPoint, 'College Main Gate');
+  assert.equal(cartPickup.body.pickupPoint, 'Gate No. 2');
+  assert.equal(cartPickup.body.itemCount, 3); // Cart items preserved!
 
-  console.log('6. Testing Pilot Campus Pickup config & Simulated Checkout + Tracking...');
   const checkout = await api('/api/checkout/simulate', {
     method: 'POST',
-    body: JSON.stringify({ pickupPoint: 'College Main Gate' })
+    body: JSON.stringify({ pickupPoint: 'Gate No. 2' })
   });
   assert.equal(checkout.status, 201);
   assert.equal(checkout.body.isSimulated, true);
+  assert.equal(checkout.body.collegeName, 'ABC College of Engineering');
+  assert.equal(checkout.body.campusName, 'North Campus');
+  assert.equal(checkout.body.pickupPoint, 'Gate No. 2');
+  assert.equal(checkout.body.landmark, 'Near Central Library');
   assert.equal(checkout.body.stage, 0);
   assert.equal(checkout.body.statusLabel, 'Order Confirmed');
   const orderId = checkout.body.orderId;
@@ -131,6 +164,23 @@ try {
   const done = await api(`/api/orders/${orderId}/advance`, { method: 'POST' });
   assert.equal(done.body.stage, 3);
   assert.equal(done.body.statusLabel, 'Completed');
+
+  // Verify editing location preserves existing orders and updates their location display
+  const updatedPickup = await api('/api/pickup/config', {
+    method: 'PUT',
+    body: JSON.stringify({
+      collegeName: 'ABC College of Engineering',
+      campusName: 'South Campus',
+      pickupLocation: 'Hostel Block Gate',
+      landmark: 'Opposite Canteen'
+    })
+  });
+  assert.equal(updatedPickup.status, 200);
+  const refreshedOrder = await api(`/api/orders/${orderId}`);
+  assert.equal(refreshedOrder.status, 200);
+  assert.equal(refreshedOrder.body.campusName, 'South Campus');
+  assert.equal(refreshedOrder.body.pickupPoint, 'Hostel Block Gate');
+  assert.equal(refreshedOrder.body.landmark, 'Opposite Canteen');
 
   console.log('7. Testing graceful unauthenticated Swiggy MCP guardrail...');
   const liveAttempt = await api('/api/swiggy/restaurants?search=biryani');

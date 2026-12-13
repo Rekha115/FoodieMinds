@@ -8,7 +8,7 @@ import type { MenuItemRecord, ScreenRoute, VendorRecord } from '../types/api';
 interface HomeScreenProps {
   onNavigate: (route: ScreenRoute) => void;
   onExploreWithFilter: (opts: { search?: string; category?: string }) => void;
-  onAddToCart: (item: MenuItemRecord) => void;
+  onAddToCart: (item: MenuItemRecord) => Promise<void> | void;
   onOpenVendorMenu: (vendor: VendorRecord) => void;
   searchQuery: string;
   onSearchQueryChange: (q: string) => void;

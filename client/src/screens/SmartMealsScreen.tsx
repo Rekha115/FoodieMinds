@@ -4,7 +4,7 @@ import { api } from '../services/apiClient';
 import type { MenuItemRecord } from '../types/api';
 
 interface SmartMealsScreenProps {
-  onAddToCart: (item: MenuItemRecord) => void;
+  onAddToCart: (item: MenuItemRecord) => Promise<void> | void;
 }
 
 const BUDGET_TIERS: Array<{ label: string; tier: 1 | 2 | 3 }> = [

@@ -8,7 +8,7 @@ interface ExploreScreenProps {
   initialSearch: string;
   initialCategory: string;
   onSyncFilter: (search: string, category: string) => void;
-  onAddToCart: (item: MenuItemRecord) => void;
+  onAddToCart: (item: MenuItemRecord) => Promise<void> | void;
   mcpStatus: McpStatusResponse | null;
   onOpenMcpModal: () => void;
   onOpenVendorMenu: (vendor: VendorRecord) => void;

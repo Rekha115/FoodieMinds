@@ -1,4 +1,8 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  CampusLocationModal,
+  type CampusLocationInput
+} from './components/CampusLocationModal';
 import { Footer, Header, MobileNav } from './components/LayoutChrome';
 import { McpConnectModal } from './components/McpConnectModal';
 import { VendorMenuModal } from './components/VendorMenuModal';
@@ -45,14 +49,38 @@ export function App() {
   const [activeOrderId, setActiveOrderId] = useState<string | null>(null);
   const [mcpStatus, setMcpStatus] = useState<McpStatusResponse | null>(null);
   const [mcpModalOpen, setMcpModalOpen] = useState(false);
+  const [locationModalOpen, setLocationModalOpen] = useState(false);
   const [selectedVendor, setSelectedVendor] = useState<VendorRecord | null>(null);
-  const [toast, setToast] = useState<string | null>(null);
+  const [toast, setToast] = useState<{
+    id: number;
+    text: string;
+    variant: 'success' | 'error';
+    leaving: boolean;
+  } | null>(null);
+  const toastLeaveTimerRef = useRef<number | null>(null);
+  const toastClearTimerRef = useRef<number | null>(null);
 
-  const showToast = useCallback((message: string) => {
-    setToast(message);
-    window.setTimeout(() => {
-      setToast((prev) => (prev === message ? null : prev));
-    }, 2400);
+  const showToast = useCallback((message: string, variant: 'success' | 'error' = 'success') => {
+    if (toastLeaveTimerRef.current) window.clearTimeout(toastLeaveTimerRef.current);
+    if (toastClearTimerRef.current) window.clearTimeout(toastClearTimerRef.current);
+
+    const id = Date.now();
+    setToast({ id, text: message, variant, leaving: false });
+
+    toastLeaveTimerRef.current = window.setTimeout(() => {
+      setToast((prev) => (prev && prev.id === id ? { ...prev, leaving: true } : prev));
+    }, 2300);
+
+    toastClearTimerRef.current = window.setTimeout(() => {
+      setToast((prev) => (prev && prev.id === id ? null : prev));
+    }, 2600);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (toastLeaveTimerRef.current) window.clearTimeout(toastLeaveTimerRef.current);
+      if (toastClearTimerRef.current) window.clearTimeout(toastClearTimerRef.current);
+    };
   }, []);
 
   const refreshMcpStatus = useCallback(async () => {
@@ -120,17 +148,21 @@ export function App() {
     [navigate]
   );
 
-  const handleAddToCart = async (item: MenuItemRecord) => {
+  const handleAddToCart = async (item: MenuItemRecord): Promise<void> => {
     if (item.source === 'swiggy_mcp') {
-      showToast('Live Swiggy items are read-only in demo campus pickup.');
+      showToast('Live Swiggy items are read-only in demo campus pickup.', 'error');
       return;
     }
+    const alreadyInCart = Boolean(cart?.items.some((ci) => ci.itemId === item.id));
     try {
       const updated = await api.addToCart(item.id, 1);
       setCart(updated);
-      showToast(`Added ${item.name} to basket`);
+      showToast(
+        alreadyInCart ? `${item.name} quantity updated!` : `${item.name} added to cart!`,
+        'success'
+      );
     } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Unable to add item');
+      showToast(err instanceof Error ? err.message : 'Unable to add item', 'error');
     }
   };
 
@@ -149,16 +181,21 @@ export function App() {
     setCart(updated);
   };
 
-  const handleSavePickupConfig = async (input: {
-    campusName: string;
-    pickupPoints: string[];
-    activeDefaultPoint: string;
-  }) => {
-    const updated = await api.updatePickupConfig(input);
+  const handleSaveLocation = async (input: CampusLocationInput) => {
+    const updated = await api.updatePickupConfig({
+      collegeName: input.collegeName,
+      campusName: input.campusName,
+      pickupLocation: input.pickupLocation,
+      landmark: input.landmark,
+      activeDefaultPoint: input.pickupLocation
+    });
+    const [updatedCart, ordersData] = await Promise.all([api.getCart(), api.listOrders()]);
     setPickupConfig(updated);
-    const updatedCart = await api.setCartPickupPoint(updated.activeDefaultPoint);
     setCart(updatedCart);
-    showToast('Updated pilot campus pickup settings');
+    setOrders(ordersData.orders);
+    showToast(
+      `Saved location: ${updated.campusName || updated.collegeName} (${updated.pickupLocation})`
+    );
   };
 
   const handleCheckout = async () => {
@@ -197,7 +234,8 @@ export function App() {
       <Header
         route={route}
         onNavigate={navigate}
-        campusName={pickupConfig?.campusName || 'Main Campus'}
+        pickupConfig={pickupConfig}
+        onOpenLocationModal={() => setLocationModalOpen(true)}
         cartCount={cart?.itemCount ?? 0}
         mcpStatus={mcpStatus}
         onOpenMcpModal={() => setMcpModalOpen(true)}
@@ -208,7 +246,7 @@ export function App() {
           <HomeScreen
             onNavigate={navigate}
             onExploreWithFilter={handleExploreWithFilter}
-            onAddToCart={(item) => void handleAddToCart(item)}
+            onAddToCart={handleAddToCart}
             onOpenVendorMenu={setSelectedVendor}
             searchQuery={searchQuery}
             onSearchQueryChange={setSearchQuery}
@@ -223,7 +261,7 @@ export function App() {
               setSearchQuery(s);
               setExploreCategory(c);
             }}
-            onAddToCart={(item) => void handleAddToCart(item)}
+            onAddToCart={handleAddToCart}
             mcpStatus={mcpStatus}
             onOpenMcpModal={() => setMcpModalOpen(true)}
             onOpenVendorMenu={setSelectedVendor}
@@ -231,12 +269,12 @@ export function App() {
         )}
 
         {route === 'meals' && (
-          <SmartMealsScreen onAddToCart={(item) => void handleAddToCart(item)} />
+          <SmartMealsScreen onAddToCart={handleAddToCart} />
         )}
 
         {route === 'ai' && (
           <AiFinderScreen
-            onAddToCart={(item) => void handleAddToCart(item)}
+            onAddToCart={handleAddToCart}
             mcpStatus={mcpStatus}
           />
         )}
@@ -248,6 +286,7 @@ export function App() {
             onUpdateQty={handleUpdateQty}
             onRemoveItem={handleRemoveItem}
             onSelectPickupPoint={handleSelectPickupPoint}
+            onOpenLocationModal={() => setLocationModalOpen(true)}
             onCheckout={handleCheckout}
             onNavigate={navigate}
           />
@@ -257,7 +296,7 @@ export function App() {
           <CampusPickupScreen
             order={activeOrder}
             pickupConfig={pickupConfig}
-            onSavePickupConfig={handleSavePickupConfig}
+            onOpenLocationModal={() => setLocationModalOpen(true)}
             onVendorSimulate={handleVendorSimulate}
             onNavigate={navigate}
           />
@@ -283,7 +322,7 @@ export function App() {
         <VendorMenuModal
           vendor={selectedVendor}
           onClose={() => setSelectedVendor(null)}
-          onAddToCart={(item) => void handleAddToCart(item)}
+          onAddToCart={handleAddToCart}
         />
       )}
 
@@ -295,9 +334,33 @@ export function App() {
         />
       )}
 
+      {locationModalOpen && (
+        <CampusLocationModal
+          pickupConfig={pickupConfig}
+          onClose={() => setLocationModalOpen(false)}
+          onSaveLocation={handleSaveLocation}
+        />
+      )}
+
       {toast && (
-        <div className="toast" role="status" aria-live="polite">
-          {toast}
+        <div
+          key={toast.id}
+          className={`toast ${toast.leaving ? 'leaving' : ''}`.trim()}
+          role="status"
+          aria-live="polite"
+        >
+          <span className={`toast-icon ${toast.variant === 'error' ? 'error' : ''}`.trim()} aria-hidden="true">
+            {toast.variant === 'error' ? (
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round">
+                <path d="M18 6L6 18M6 6l12 12" />
+              </svg>
+            ) : (
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M20 6L9 17l-5-5" />
+              </svg>
+            )}
+          </span>
+          <span>{toast.text}</span>
         </div>
       )}
     </>

@@ -1,15 +1,29 @@
+import { useAddFeedback } from '../hooks/useAddFeedback';
 import type { MenuItemRecord } from '../types/api';
 import { IconClock } from './Icons';
 import { PhotoSlot } from './PhotoSlot';
 
 interface FoodCardProps {
   item: MenuItemRecord;
-  onAdd: (item: MenuItemRecord) => void;
+  onAdd: (item: MenuItemRecord) => Promise<void> | void;
   badgeText?: string;
   showSourceTag?: boolean;
 }
 
 export function FoodCard({ item, onAdd, badgeText, showSourceTag = false }: FoodCardProps) {
+  const { isAdding, isAdded, triggerAdd } = useAddFeedback();
+  const adding = isAdding(item.id);
+  const added = isAdded(item.id);
+  const isLiveReadOnly = item.source === 'swiggy_mcp';
+
+  const buttonLabel = isLiveReadOnly
+    ? 'Live Item'
+    : adding
+      ? 'Adding...'
+      : added
+        ? 'Added ✓'
+        : '+ Add';
+
   return (
     <div className="card" style={{ position: 'relative' }}>
       <PhotoSlot imageKey={item.imageKey} imageUrl={item.imageUrl} label={item.name} className="img" />
@@ -21,7 +35,7 @@ export function FoodCard({ item, onAdd, badgeText, showSourceTag = false }: Food
       <div className="cb">
         {showSourceTag && (
           <span
-            className={`tag ${item.source === 'swiggy_mcp' ? 'g' : ''}`}
+            className={`tag ${isLiveReadOnly ? 'g' : ''}`}
             style={{ marginBottom: 6 }}
           >
             {item.sourceLabel}
@@ -37,16 +51,16 @@ export function FoodCard({ item, onAdd, badgeText, showSourceTag = false }: Food
           <b>₹{item.price}</b>
           <button
             type="button"
-            className="add"
-            onClick={() => onAdd(item)}
-            disabled={item.source === 'swiggy_mcp'}
+            className={`add ${added ? 'added' : ''}`.trim()}
+            onClick={() => void triggerAdd(item, onAdd)}
+            disabled={isLiveReadOnly || adding}
             title={
-              item.source === 'swiggy_mcp'
+              isLiveReadOnly
                 ? 'Live Swiggy items are view-only in demo pickup checkout'
                 : `Add ${item.name} to cart`
             }
           >
-            {item.source === 'swiggy_mcp' ? 'Live Item' : '+ Add'}
+            {buttonLabel}
           </button>
         </div>
       </div>

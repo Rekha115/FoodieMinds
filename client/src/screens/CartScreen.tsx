@@ -9,6 +9,7 @@ interface CartScreenProps {
   onUpdateQty: (itemId: number, quantity: number) => Promise<void>;
   onRemoveItem: (itemId: number) => Promise<void>;
   onSelectPickupPoint: (point: string) => Promise<void>;
+  onOpenLocationModal: () => void;
   onCheckout: () => Promise<void>;
   onNavigate: (route: ScreenRoute) => void;
 }
@@ -19,6 +20,7 @@ export function CartScreen({
   onUpdateQty,
   onRemoveItem,
   onSelectPickupPoint,
+  onOpenLocationModal,
   onCheckout,
   onNavigate
 }: CartScreenProps) {
@@ -42,11 +44,16 @@ export function CartScreen({
     );
   }
 
-  const points = pickupConfig?.pickupPoints.length
+  const isLocationConfigured = Boolean(pickupConfig?.isConfigured);
+  const points = isLocationConfigured && pickupConfig?.pickupPoints.length
     ? pickupConfig.pickupPoints
-    : ['College Main Gate', 'Designated Campus Pickup Point'];
+    : [];
 
   const handleCheckout = async () => {
+    if (!isLocationConfigured) {
+      onOpenLocationModal();
+      return;
+    }
     setSubmitting(true);
     try {
       await onCheckout();
@@ -126,17 +133,46 @@ export function CartScreen({
             <b>₹{cart.grandTotal}</b>
           </div>
 
-          <h4 style={{ marginTop: 18 }}>Choose Proposed Campus Pickup Point</h4>
-          {points.map((point) => (
+          <div className="row" style={{ justifyContent: 'space-between', marginTop: 18 }}>
+            <h4 style={{ margin: 0 }}>Campus Pickup Location</h4>
             <button
               type="button"
-              key={point}
-              className={`opt ${cart.pickupPoint === point ? 'on' : ''}`}
-              onClick={() => void onSelectPickupPoint(point)}
+              className="footer-link"
+              style={{ color: 'var(--o)', fontSize: 12, fontWeight: 700 }}
+              onClick={onOpenLocationModal}
             >
-              <IconPin /> {point}
+              {isLocationConfigured ? 'Edit Location' : 'Add Location'}
             </button>
-          ))}
+          </div>
+
+          {!isLocationConfigured ? (
+            <div className="pk" style={{ marginTop: 10, flexDirection: 'column', alignItems: 'flex-start', gap: 10 }}>
+              <div className="m" style={{ color: '#242424' }}>
+                Please add your college and pickup point before confirming a simulated campus pickup order.
+              </div>
+              <button type="button" className="b2" onClick={onOpenLocationModal}>
+                <IconPin /> Add College &amp; Pickup Location
+              </button>
+            </div>
+          ) : (
+            <>
+              <div className="m" style={{ marginTop: 6 }}>
+                <b>{pickupConfig?.collegeName}</b>
+                {pickupConfig?.campusName ? ` · ${pickupConfig.campusName}` : ''}
+                {pickupConfig?.landmark ? ` · Landmark: ${pickupConfig.landmark}` : ''}
+              </div>
+              {points.map((point) => (
+                <button
+                  type="button"
+                  key={point}
+                  className={`opt ${(cart.pickupPoint || pickupConfig?.pickupLocation) === point ? 'on' : ''}`}
+                  onClick={() => void onSelectPickupPoint(point)}
+                >
+                  <IconPin /> {point}
+                </button>
+              ))}
+            </>
+          )}
 
           <div className="row" style={{ justifyContent: 'space-between', marginTop: 6 }}>
             <span className="tag">Proposed Campus Pickup</span>
@@ -146,7 +182,7 @@ export function CartScreen({
               style={{ color: 'var(--o)', fontSize: 12, fontWeight: 600 }}
               onClick={() => onNavigate('pickup')}
             >
-              Configure Pilot Locations →
+              View Pickup Details →
             </button>
           </div>
 
@@ -157,7 +193,11 @@ export function CartScreen({
             onClick={() => void handleCheckout()}
             disabled={submitting}
           >
-            {submitting ? 'Confirming Simulated Order...' : 'Confirm Simulated Campus Order'}
+            {submitting
+              ? 'Confirming Simulated Order...'
+              : isLocationConfigured
+                ? 'Confirm Simulated Campus Order'
+                : 'Add College Location to Continue'}
           </button>
 
           <p className="note">

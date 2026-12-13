@@ -155,7 +155,10 @@ export const api = {
     return request<PickupConfig>('/api/pickup/config');
   },
   updatePickupConfig(input: {
+    collegeName: string;
     campusName?: string;
+    pickupLocation: string;
+    landmark?: string;
     pickupPoints?: string[];
     activeDefaultPoint?: string;
   }) {

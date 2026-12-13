@@ -28,7 +28,8 @@ export const cartService = {
       return existing.pickup_point;
     }
 
-    const defaultPoint = pickupService.getConfig().activeDefaultPoint;
+    const cfg = pickupService.getConfig();
+    const defaultPoint = cfg.isConfigured ? cfg.activeDefaultPoint || cfg.pickupLocation : '';
     db.prepare(
       'INSERT INTO cart_sessions (session_id, pickup_point, updated_at) VALUES (?, ?, ?)'
     ).run(sessionId, defaultPoint, new Date().toISOString());

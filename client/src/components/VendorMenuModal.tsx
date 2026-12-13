@@ -6,7 +6,7 @@ import type { MenuItemRecord, VendorRecord } from '../types/api';
 interface VendorMenuModalProps {
   vendor: VendorRecord;
   onClose: () => void;
-  onAddToCart: (item: MenuItemRecord) => void;
+  onAddToCart: (item: MenuItemRecord) => Promise<void> | void;
 }
 
 export function VendorMenuModal({ vendor, onClose, onAddToCart }: VendorMenuModalProps) {

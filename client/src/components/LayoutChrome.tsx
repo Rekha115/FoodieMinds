@@ -1,11 +1,13 @@
+import { useEffect, useRef, useState } from 'react';
 import { BRAND_LOGO_SRC } from '../assets/media';
-import type { McpStatusResponse, ScreenRoute } from '../types/api';
+import type { McpStatusResponse, PickupConfig, ScreenRoute } from '../types/api';
 import { IconAi, IconExplore, IconHome, IconMeals, IconTrack } from './Icons';
 
 interface HeaderProps {
   route: ScreenRoute;
   onNavigate: (route: ScreenRoute) => void;
-  campusName: string;
+  pickupConfig: PickupConfig | null;
+  onOpenLocationModal: () => void;
   cartCount: number;
   mcpStatus: McpStatusResponse | null;
   onOpenMcpModal: () => void;
@@ -22,12 +24,30 @@ const NAV_ITEMS: Array<{ route: ScreenRoute; label: string; mobileLabel: string 
 export function Header({
   route,
   onNavigate,
-  campusName,
+  pickupConfig,
+  onOpenLocationModal,
   cartCount,
   mcpStatus,
   onOpenMcpModal
 }: HeaderProps) {
   const isMcpLive = mcpStatus?.status === 'connected';
+  const navLocationLabel = pickupConfig?.isConfigured
+    ? pickupConfig.campusName || pickupConfig.collegeName
+    : 'Set Campus';
+
+  const prevCountRef = useRef<number | null>(null);
+  const [cartBump, setCartBump] = useState(false);
+
+  useEffect(() => {
+    if (prevCountRef.current !== null && cartCount !== prevCountRef.current && cartCount > 0) {
+      setCartBump(true);
+      const timer = window.setTimeout(() => setCartBump(false), 450);
+      prevCountRef.current = cartCount;
+      return () => window.clearTimeout(timer);
+    }
+    prevCountRef.current = cartCount;
+    return undefined;
+  }, [cartCount]);
 
   return (
     <header>
@@ -61,10 +81,14 @@ export function Header({
         <button
           type="button"
           className="loc"
-          onClick={() => onNavigate('pickup')}
-          title="Configure or view Campus Pickup"
+          onClick={onOpenLocationModal}
+          title={
+            pickupConfig?.isConfigured
+              ? `${pickupConfig.collegeName}${pickupConfig.campusName ? ' · ' + pickupConfig.campusName : ''} (${pickupConfig.pickupLocation})`
+              : 'Set your college and campus pickup location'
+          }
         >
-          <span>{campusName}</span>
+          <span>{navLocationLabel}</span>
           <svg
             className="loc-caret"
             width="14"
@@ -95,8 +119,13 @@ export function Header({
           {isMcpLive ? '● Live MCP Data' : '○ Demo / MCP Off'}
         </button>
 
-        <button type="button" className="cartb" onClick={() => onNavigate('cart')}>
-          Cart · <span>{cartCount}</span>
+        <button
+          type="button"
+          className={`cartb ${cartBump ? 'bump' : ''}`.trim()}
+          onClick={() => onNavigate('cart')}
+          aria-label={`View cart, ${cartCount} items`}
+        >
+          Cart · <span className="cart-count">{cartCount}</span>
         </button>
       </div>
     </header>

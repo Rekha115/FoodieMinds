@@ -114,14 +114,20 @@ export function OrderTrackingScreen({
         <CampusMapSvg />
         <div>
           <b>
-            {activeOrder.campusName} · {activeOrder.pickupPoint}
+            {[activeOrder.collegeName, activeOrder.campusName, activeOrder.pickupPoint]
+              .map((s) => (s || '').trim())
+              .filter(Boolean)
+              .join(' · ')}
           </b>
+          {activeOrder.landmark && (
+            <div className="m">Landmark: {activeOrder.landmark}</div>
+          )}
           <div className="m">
             <IconClock />{' '}
             {activeOrder.stage < 2
               ? `Estimated preparation: ~${activeOrder.estimatedPrepMinutes} min`
               : activeOrder.stage === 2
-                ? `Ready now at ${activeOrder.pickupPoint}. Show token ${activeOrder.pickupToken}.`
+                ? `Ready now at ${activeOrder.pickupPoint}${activeOrder.landmark ? ` (${activeOrder.landmark})` : ''}. Show token ${activeOrder.pickupToken}.`
                 : 'Order completed. Enjoy your meal!'}
           </div>
         </div>

@@ -79,7 +79,11 @@ export interface CartState {
 }
 
 export interface PickupConfig {
+  isConfigured: boolean;
+  collegeName: string;
   campusName: string;
+  pickupLocation: string;
+  landmark: string;
   pickupPoints: string[];
   activeDefaultPoint: string;
   isProposedFeature: true;
@@ -104,8 +108,10 @@ export interface DemoOrder {
   subtotal: number;
   packagingFee: number;
   totalAmount: number;
+  collegeName: string;
   campusName: string;
   pickupPoint: string;
+  landmark: string;
   estimatedPrepMinutes: number;
   stage: OrderStage;
   statusLabel: string;

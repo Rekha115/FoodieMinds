@@ -19,8 +19,10 @@ interface DemoOrderRow {
   subtotal: number;
   packaging_fee: number;
   total_amount: number;
+  college_name: string;
   campus_name: string;
   pickup_point: string;
+  landmark: string;
   estimated_prep_minutes: number;
   stage: number;
   created_at: string;
@@ -39,8 +41,10 @@ export function mapOrderRow(row: DemoOrderRow): DemoOrder {
     subtotal: row.subtotal,
     packagingFee: row.packaging_fee,
     totalAmount: row.total_amount,
-    campusName: row.campus_name,
-    pickupPoint: row.pickup_point,
+    collegeName: row.college_name || '',
+    campusName: row.campus_name || '',
+    pickupPoint: row.pickup_point || '',
+    landmark: row.landmark || '',
     estimatedPrepMinutes: row.estimated_prep_minutes,
     stage,
     statusLabel: ORDER_STAGE_LABELS[stage],
@@ -60,7 +64,16 @@ export const orderService = {
     }
 
     const pickupConfig = pickupService.getConfig();
-    const pickupPoint = (requestedPickupPoint || cart.pickupPoint || pickupConfig.activeDefaultPoint).trim();
+    if (!pickupConfig.isConfigured) {
+      throw new Error('Please add your college and campus pickup location before confirming an order.');
+    }
+
+    const pickupPoint = (
+      requestedPickupPoint ||
+      cart.pickupPoint ||
+      pickupConfig.pickupLocation ||
+      pickupConfig.activeDefaultPoint
+    ).trim();
     const orderNum = Math.floor(1000 + Math.random() * 9000);
     const orderId = `FM-${orderNum}`;
     const pickupToken = `CAMPUS-${orderNum}-${Math.random().toString(36).slice(2, 5).toUpperCase()}`;
@@ -81,8 +94,8 @@ export const orderService = {
       `INSERT INTO demo_orders (
         order_id, session_id, pickup_token, vendor_id, vendor_name,
         items_json, items_summary, subtotal, packaging_fee, total_amount,
-        campus_name, pickup_point, estimated_prep_minutes, stage, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`
+        college_name, campus_name, pickup_point, landmark, estimated_prep_minutes, stage, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`
     ).run(
       orderId,
       sessionId,
@@ -94,8 +107,10 @@ export const orderService = {
       cart.subtotal,
       cart.packagingFee,
       cart.grandTotal,
+      pickupConfig.collegeName,
       pickupConfig.campusName,
       pickupPoint,
+      pickupConfig.landmark,
       estimatedPrepMinutes,
       now,
       now
